@@ -52,6 +52,18 @@ public class MainActivity extends Activity {
  private void evaluate(String js){runOnUiThread(()->{if(web!=null)web.evaluateJavascript(js,null);});}
  private void notifyPage(boolean ok,String message){evaluate("window.nativeEvent("+ok+","+JSONObject.quote(localeText.message(language,message))+")");}
  public class Bridge {
+  @JavascriptInterface public String clock(String op){
+   try{
+    if(!"read".equals(op))ClockWidget.change(MainActivity.this,op);
+    return ClockWidget.state(MainActivity.this).put("ok",true).toString();
+   }catch(Exception e){return fail(e);}
+  }
+  @JavascriptInterface public void printLedger(){
+   runOnUiThread(()->{
+    android.print.PrintManager m=(android.print.PrintManager)getSystemService(PRINT_SERVICE);
+    m.print("WorkLedger",web.createPrintDocumentAdapter("WorkLedger"),null);
+   });
+  }
   @JavascriptInterface public String getLanguage(){try{JSONObject o=response(true,"");o.put("language",language);return o.toString();}catch(Exception e){return fail(e);}}
   @JavascriptInterface public String setLanguage(String next){try{if(!Arrays.asList("zh","en").contains(next))throw new IllegalArgumentException("语言选择保存失败，请重试");store.setSetting("language",next);language=next;return getLanguage();}catch(Exception e){return fail(e);}}
   @JavascriptInterface public String list(){try{JSONObject o=response(true,"");o.put("records",store.records());return o.toString();}catch(Exception e){return fail(e);}}
@@ -71,7 +83,21 @@ public class MainActivity extends Activity {
   @JavascriptInterface public void notificationSettings(){runOnUiThread(()->startActivity(new Intent("android.settings.APP_NOTIFICATION_SETTINGS").putExtra("android.provider.extra.APP_PACKAGE",getPackageName())));}
   @JavascriptInterface public String previewImport(String mode){synchronized(MainActivity.this){try{if(pendingImport==null)throw new IllegalArgumentException("import.noPreview");JSONObject o=store.preview(pendingImport,mode);o.put("ok",true);return o.toString();}catch(Exception e){return fail(e);}}}
   @JavascriptInterface public String confirmImportMode(boolean restoreSettings,String mode){synchronized(MainActivity.this){try{if(pendingImport==null)throw new IllegalArgumentException("import.noPreview");JSONObject o=store.importBackup(pendingImport,restoreSettings,mode);pendingImport=null;language=store.getSetting("language",language);o.put("ok",true);return o.toString();}catch(Exception e){pendingImport=null;return fail(e);}}}
-  @JavascriptInterface public String exportReport(String csv,String label){try{if(csv.length()>10*1024*1024)throw new IllegalArgumentException("error.format");runOnUiThread(()->{if(pendingExport!=null){notifyPage(false,"msg.pending");return;}pendingExport=csv;pendingBackup=false;try{Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("text/csv").putExtra(Intent.EXTRA_LOCAL_ONLY,true).putExtra(Intent.EXTRA_TITLE,"Overtime-"+label.replaceAll("[^0-9-]","")+".csv");startActivityForResult(i,EXPORT);}catch(Exception e){pendingExport=null;notifyPage(false,"error.savePicker");}});return response(true,"").toString();}catch(Exception e){return fail(e);}}
+  @JavascriptInterface public String exportExcel(String base64,String year)throws JSONException{
+   if(base64.length()>100000||!year.matches("[0-9]{4}"))return fail(new IllegalArgumentException("error.format"));
+   runOnUiThread(()->{
+    if(pendingExport!=null){notifyPage(false,"msg.pending");return;}
+    pendingExport="xlsx:"+base64;pendingBackup=false;
+    try{
+     Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+      .setType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+      .putExtra(Intent.EXTRA_LOCAL_ONLY,true).putExtra(Intent.EXTRA_TITLE,"WorkLedger-"+year+".xlsx");
+     startActivityForResult(i,EXPORT);
+    }catch(Exception e){pendingExport=null;notifyPage(false,"error.savePicker");}
+   });
+   return response(true,"").toString();
+  }
+  @JavascriptInterface public String exportReport(String csv,String label){try{if(csv.length()>10*1024*1024)throw new IllegalArgumentException("error.format");runOnUiThread(()->{if(pendingExport!=null){notifyPage(false,"msg.pending");return;}pendingExport=csv;pendingBackup=false;try{Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("text/csv").putExtra(Intent.EXTRA_LOCAL_ONLY,true).putExtra(Intent.EXTRA_TITLE,"WorkLedger-"+label.replaceAll("[^0-9-]","")+".csv");startActivityForResult(i,EXPORT);}catch(Exception e){pendingExport=null;notifyPage(false,"error.savePicker");}});return response(true,"").toString();}catch(Exception e){return fail(e);}}
   @JavascriptInterface public void exportFile(String kind){runOnUiThread(()->{
    if(pendingExport!=null){notifyPage(false,"正在等待文件保存，请先完成当前操作");return;}
    try{String ext,mime;if("csv".equals(kind)){JSONArray a=store.records();StringBuilder b=new StringBuilder("\uFEFF"+text("csv.header")+"\r\n");for(int i=0;i<a.length();i++){JSONObject r=a.getJSONObject(i);int minutes=TimeMath.minutes(OvertimeStore.start(r),OvertimeStore.end(r),r.getInt("break"));String[] cols={r.getString("date"),r.getString("start"),r.getString("end"),text(r.getBoolean("nextDay")?"common.yes":"common.no"),""+r.getInt("break"),""+minutes,String.format(Locale.ROOT,"%.2f",minutes/60.0),localeText.message(language,r.getString("type")),r.getString("note")};for(int j=0;j<cols.length;j++){if(j>0)b.append(',');String value=cols[j];if(!value.trim().isEmpty()&&"=+@-".indexOf(value.trim().charAt(0))>=0)value="'"+value;b.append('"').append(value.replace("\"","\"\"")).append('"');}b.append("\r\n");}pendingExport=b.toString();ext="csv";mime="text/csv";pendingBackup=false;}else if("json".equals(kind)){JSONObject b=store.backup();b.put("exportedAt",new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssXXX",Locale.ROOT).format(new Date()));pendingExport=b.toString(2);ext="json";mime="application/json";pendingBackup=true;}else throw new IllegalArgumentException();
@@ -84,7 +110,7 @@ public class MainActivity extends Activity {
  }
  @Override protected void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data);
   if(result!=RESULT_OK||data==null||data.getData()==null){if(request==EXPORT)pendingExport=null;if(request==IMPORT)synchronized(this){importBusy=false;}notifyPage(false,"已取消");return;}Uri uri=data.getData();
-  if(request==EXPORT){String content=pendingExport;boolean backup=pendingBackup;pendingExport=null;if(content==null){notifyPage(false,"保存中断，请重新导出");return;}new Thread(()->{try{try(OutputStream out=getContentResolver().openOutputStream(uri,"wt")){if(out==null)throw new IOException();out.write(content.getBytes(StandardCharsets.UTF_8));out.flush();}if(backup)store.setSetting("lastBackup",new SimpleDateFormat("yyyy-MM-dd HH:mm",Locale.ROOT).format(new Date()));notifyPage(true,"文件已保存，请妥善保管");}catch(Exception e){notifyPage(false,"文件保存失败，请重试");}}).start();}
+  if(request==EXPORT){String content=pendingExport;boolean backup=pendingBackup;pendingExport=null;if(content==null){notifyPage(false,"保存中断，请重新导出");return;}new Thread(()->{try{try(OutputStream out=getContentResolver().openOutputStream(uri,"wt")){if(out==null)throw new IOException();out.write(content.startsWith("xlsx:")?android.util.Base64.decode(content.substring(5),android.util.Base64.DEFAULT):content.getBytes(StandardCharsets.UTF_8));out.flush();}if(backup)store.setSetting("lastBackup",new SimpleDateFormat("yyyy-MM-dd HH:mm",Locale.ROOT).format(new Date()));notifyPage(true,"文件已保存，请妥善保管");}catch(Exception e){notifyPage(false,"文件保存失败，请重试");}}).start();}
   else if(request==IMPORT){new Thread(()->{try{ByteArrayOutputStream bytes=new ByteArrayOutputStream();try(InputStream in=getContentResolver().openInputStream(uri)){if(in==null)throw new IOException();byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1){if(bytes.size()+n>64*1024*1024)throw new IllegalArgumentException("备份文件过大，上限64MB");bytes.write(buf,0,n);}}JSONObject checked=store.validateBackup(new JSONObject(new String(bytes.toByteArray(),StandardCharsets.UTF_8)));JSONObject preview=store.preview(checked);synchronized(MainActivity.this){pendingImport=checked;importBusy=false;}evaluate("window.nativeImportPreview("+preview.toString()+")");}catch(Exception e){synchronized(MainActivity.this){pendingImport=null;importBusy=false;}notifyPage(false,e instanceof IllegalArgumentException?text("import.failed",localeText.message(language,e.getMessage())):e instanceof JSONException?text("import.failed",text("error.format")):text("error.import"));}}).start();}
  }
  @Override public void onRequestPermissionsResult(int request,String[] permissions,int[] results){super.onRequestPermissionsResult(request,permissions,results);if(request==60)notifyPage(true,ReminderReceiver.permitted(this)?"v13.saved":"v13.permission");}

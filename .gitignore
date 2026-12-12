@@ -37,3 +37,9 @@ __pycache__/
 !/downloads/overtime-notes-1.2.0.apk
 
 !/downloads/overtime-notes-1.3.0.apk
+!/downloads/WorkLedger-1.4.0.apk
+
+# Private release material
+WorkLedger-Private-Signing*.zip
+private-signing/
+password.txt

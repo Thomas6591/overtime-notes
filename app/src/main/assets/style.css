@@ -15,3 +15,40 @@
 .calculation-detail{white-space:pre-line;padding:12px;font-size:.82rem;line-height:1.65;color:var(--muted);background:var(--bg);border-radius:12px;overflow-wrap:anywhere}.reminder-days{display:flex;flex-wrap:wrap;gap:12px;padding:12px 0}.reminder-days label{display:flex;align-items:center;gap:4px}.import-details{max-height:220px;overflow:auto;font-size:.85rem}.period-card .actions{display:flex;flex-wrap:wrap;gap:8px}.setting-row input[type=time]{min-width:0;max-width:130px}.manage-item p{overflow-wrap:anywhere}
 
 .calculation-detail{word-break:break-word}#backupDueBanner{border-top:1px solid var(--line);padding-top:.7rem;margin-top:.7rem}
+
+/* WorkLedger */
+.hero{background:linear-gradient(112deg,#103c36,#146554);border-radius:1.35rem;margin-bottom:0}
+.hero-value strong{letter-spacing:-.045em}
+.hero-chip{background:#c7f496;color:#143e36}
+.ledger{margin:.75rem 0;padding:.9rem 1.05rem}
+.wlgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-gap:.85rem;align-items:center}
+.wlrow,.wlcheck{display:flex;align-items:center;justify-content:space-between;gap:.5rem}
+.wlrow{padding:.4rem 0;font-size:.85rem;font-variant-numeric:tabular-nums}
+.wlcheck{justify-content:center}
+#paySummary{width:100%;text-align:left;padding:0;background:none;color:var(--ink)}
+#paySummary small{color:var(--muted)}
+#paySummary b{display:block;font-size:1.28rem;font-weight:700;overflow-wrap:anywhere;color:var(--green)}
+#paySummary span+span{border-left:1px solid var(--line);padding-left:1rem}
+.meter{background:var(--light);border-radius:10px;height:6px;overflow:hidden;margin-bottom:.45rem}
+.meter i{display:block;background:var(--work);height:100%;border-radius:inherit}
+.ledger .wlrow:last-child{padding-bottom:0}
+.clock{padding:.6rem .9rem;flex-wrap:wrap;margin-bottom:.75rem}
+#runClock,#paySave{width:auto;padding:.55rem 1rem;font-size:.85rem}
+#clearClock{color:var(--red);font-size:1.2rem}
+#payForm .field{min-width:0;margin:.25rem 0}
+#payForm input[type=number]{width:100%;min-width:0;padding:.55rem}
+#estimate{background:var(--light);padding:.65rem 1rem;border-radius:1rem;margin-top:.7rem}
+#estimate:empty{display:none}
+.wltable{width:100%;border-collapse:collapse;font-size:.8rem;font-variant-numeric:tabular-nums;margin-bottom:1rem}
+.wltable td,.wltable th{text-align:right;padding:.38rem .1rem;border-bottom:1px solid var(--line)}
+.wltable tr>*:first-child{text-align:left}
+.wltable th{color:var(--green)}
+@media print{
+ body,.shell,#panel,#panel .sheet,#panelContent,#printArea{position:static!important;display:block!important;height:auto!important;max-height:none!important;overflow:visible!important;width:100%!important;max-width:none!important;color:#102923!important;background:white!important;padding:0!important;margin:0!important}
+ .shell>*:not(#panel),body>*:not(.shell):not(#panel),#panel .sheet-title,#panelContent>*:not(#printArea){display:none!important}
+ #printArea *{color:#102923!important}
+}
+#cycleFields[hidden]{display:none}
+#shiftPlan,#generateShift{margin:.4rem 0}
+#panelContent .actions{flex-wrap:wrap}
+#panelContent .actions:has(#yearExcel) button{flex:1 1 6rem;padding:.6rem;min-width:0}

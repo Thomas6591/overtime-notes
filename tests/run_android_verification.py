@@ -1,4 +1,4 @@
-"""Run a local SDK emulator, install old/new signed APKs, and verify native storage.
+"""Run a local SDK emulator, install signed APK with legacy fixture, and verify native storage.
 Requires the Android emulator, platform-tools and an API 28 x86_64 image.
 Set OVERTIME_TEST_SDK and OVERTIME_TEST_IMAGE to your local SDK/image paths.
 """
@@ -30,36 +30,36 @@ try:
  else:raise RuntimeError('Android boot timed out')
  print('Android booted:',command('shell','getprop','ro.build.version.release'),flush=True)
  
- try:command('uninstall','cn.lan.overtime')
+ try:command('uninstall','cn.lan.workledger')
  except Exception:pass
- print('Old install:',command('install','-r',root/'downloads/overtime-notes-1.2.0.apk'),flush=True)
+ print('App install:',command('install','-r',root/'build/workledger-1.4.0-development.apk'),flush=True)
  print('Test install:',command('install','-r',root/'build/native-tests/tests.apk'),flush=True)
  seed=command('shell','am','instrument','-w','-e','mode','seed','cn.lan.overtime.tests/cn.lan.overtime.StoreInstrumentation',timeout=90);print(seed,flush=True)
  if 'PASS: seed' not in seed:raise RuntimeError('Could not prepare v1 upgrade fixture')
- print('Upgrade install:',command('install','-r',root/'build/overtime-notes-1.3.0.apk'),flush=True)
+ print('Reinstall:',command('install','-r',root/'build/workledger-1.4.0-development.apk'),flush=True)
  result=command('shell','am','instrument','-w','-e','mode','tests','cn.lan.overtime.tests/cn.lan.overtime.StoreInstrumentation',timeout=300);print(result,flush=True)
  (root/'build/android-native-results.txt').write_text(seed+'\n'+result+'\n')
  if 'PASS: tests' not in result:raise RuntimeError('Native storage verification failed')
- command('shell','am','start','-n','cn.lan.overtime/.MainActivity')
+ command('shell','am','start','-n','cn.lan.workledger/cn.lan.overtime.MainActivity')
  ui_deadline=time.monotonic()+150
  while time.monotonic()<ui_deadline:
   time.sleep(6)
   command('shell','uiautomator','dump','/sdcard/overtime-ui.xml',timeout=30)
   hierarchy=command('shell','cat','/sdcard/overtime-ui.xml');(root/'build/android-ui.xml').write_text(hierarchy)
-  if 'Overtime Notes' in hierarchy:break
+  if 'WorkLedger' in hierarchy:break
   print('Waiting for embedded Android WebView...',flush=True)
  else:raise RuntimeError('App interface did not load')
  print('PASS: release app launch and WebView accessibility tree',flush=True)
  screenshot=subprocess.run([str(adb),'-s','emulator-5554','exec-out','screencap','-p'],capture_output=True,check=True).stdout
  (root/'build/android-release-home.png').write_bytes(screenshot)
  # Restart the app to ensure the real bridge reads persisted records.
- command('shell','am','force-stop','cn.lan.overtime');command('shell','am','start','-n','cn.lan.overtime/.MainActivity')
+ command('shell','am','force-stop','cn.lan.workledger');command('shell','am','start','-n','cn.lan.workledger/cn.lan.overtime.MainActivity')
  restart_deadline=time.monotonic()+150
  while time.monotonic()<restart_deadline:
   time.sleep(6)
   command('shell','uiautomator','dump','/sdcard/overtime-ui.xml',timeout=30)
   hierarchy=command('shell','cat','/sdcard/overtime-ui.xml')
-  if 'Overtime Notes' in hierarchy:break
+  if 'WorkLedger' in hierarchy:break
   print('Waiting for restarted Android WebView...',flush=True)
  else:raise RuntimeError('Persisted 2.5-hour upgrade fixture missing after restart')
  persist=command('shell','am','instrument','-w','-e','mode','persist','cn.lan.overtime.tests/cn.lan.overtime.StoreInstrumentation',timeout=90);print(persist,flush=True)

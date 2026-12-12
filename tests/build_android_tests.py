@@ -10,6 +10,6 @@ build.run('java','-cp',bt/'lib/d8.jar','com.android.tools.r8.D8','--lib',android
 with zipfile.ZipFile(out/'base.apk','a',zipfile.ZIP_DEFLATED) as z:
  for p in dex.glob('*.dex'):z.write(p,p.name)
 build.run(bt/'zipalign','-f','4',out/'base.apk',out/'aligned.apk')
-key,alias,password,keypass=build.signing_config(True);env=os.environ.copy();env['OVERTIME_SIGN_STORE_PASSWORD']=password;env['OVERTIME_SIGN_KEY_PASSWORD']=keypass
+key,alias,password,keypass=build.signing_config("--release" in sys.argv);env=os.environ.copy();env['OVERTIME_SIGN_STORE_PASSWORD']=password;env['OVERTIME_SIGN_KEY_PASSWORD']=keypass
 build.run('java','-jar',bt/'lib/apksigner.jar','sign','--ks',key,'--ks-key-alias',alias,'--ks-pass','env:OVERTIME_SIGN_STORE_PASSWORD','--key-pass','env:OVERTIME_SIGN_KEY_PASSWORD','--out',out/'tests.apk',out/'aligned.apk',env=env)
 print('Built native instrumentation APK')

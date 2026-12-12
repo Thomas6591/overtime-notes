@@ -1,15 +1,15 @@
 {
-  "name": "overtime-notes",
-  "version": "1.3.0",
+  "name": "workledger",
+  "version": "1.4.0",
   "private": true,
-  "description": "Offline Android overtime log with Chinese and English UI",
+  "description": "Offline Android overtime tracker, pay estimator and time-off ledger",
   "license": "MIT",
   "engines": {
     "node": ">=20"
   },
   "scripts": {
-    "test": "node tests/syntax.test.cjs && node tests/core.test.js && node tests/analytics.test.cjs && node tests/settlement.test.cjs",
-    "test:ui": "node tests/ui.test.cjs && node tests/i18n.test.cjs && node tests/settlement-ui.test.cjs"
+    "test": "node tests/syntax.test.cjs && node tests/core.test.js && node tests/analytics.test.cjs && node tests/settlement.test.cjs && node tests/ledger.test.cjs",
+    "test:ui": "node tests/ui.test.cjs && node tests/i18n.test.cjs && node tests/settlement-ui.test.cjs && node tests/ledger-ui.test.cjs"
   },
   "devDependencies": {
     "acorn": "8.15.0",

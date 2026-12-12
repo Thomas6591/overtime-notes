@@ -48,7 +48,22 @@ final class OvertimeStore {
   if(!Arrays.asList("system","light","dark","soft").contains(theme)||!Arrays.asList("system","large").contains(font)||(p.has("animation")&&!(p.opt("animation") instanceof Boolean))||(p.has("split")&&!(p.opt("split") instanceof Boolean)))throw new IllegalArgumentException("error.preferences");
   int cycle=integer(p,"cycleDay",1),round=integer(p,"rounding",1);
   if(cycle<1||cycle>31||!Arrays.asList(1,5,15,30).contains(round))throw new IllegalArgumentException("v13.badRules");
-  JSONObject out=new JSONObject();out.put("theme",theme);out.put("font",font);out.put("animation",p.optBoolean("animation",true));out.put("cycleDay",cycle);out.put("rounding",round);out.put("split",p.optBoolean("split",false));return out;
+  JSONObject out=new JSONObject();out.put("theme",theme);out.put("font",font);out.put("animation",p.optBoolean("animation",true));out.put("cycleDay",cycle);out.put("rounding",round);out.put("split",p.optBoolean("split",false));
+  JSONObject book=p.has("book")?p.getJSONObject("book"):new JSONObject();
+  if(book.length()>1212)throw new IllegalArgumentException("error.preferences");
+  for(Iterator<String> it=book.keys();it.hasNext();){
+   String key=it.next();
+   if(!key.matches("(20[0-9]{2}|2100)-(0[1-9]|1[0-2])"))throw new IllegalArgumentException("error.preferences");
+   JSONObject row=book.getJSONObject(key);
+   String[] fields={"salary","hours","work","rest","holiday","goal","used","mask"};
+   int[] limits={100000000,74400,1000,1000,1000,100000000,525600,7};
+   if(row.length()!=fields.length)throw new IllegalArgumentException("error.preferences");
+   for(int i=0;i<fields.length;i++){
+    int n=integer(row,fields[i],-1);
+    if(n<(i==1?100:0)||n>limits[i])throw new IllegalArgumentException("error.preferences");
+   }
+  }
+  out.put("book",book);return out;
  }
  private static int integer(JSONObject p,String key,int fallback)throws Exception{if(!p.has(key))return fallback;Object n=p.get(key);if(!(n instanceof Number)||((Number)n).doubleValue()!=((Number)n).intValue())throw new IllegalArgumentException("v13.badRules");return ((Number)n).intValue();}
  synchronized void preferences(JSONObject p)throws Exception{JSONObject n=validPreferences(p),old=preferences();boolean changed=n.getInt("cycleDay")!=old.getInt("cycleDay")||n.getInt("rounding")!=old.getInt("rounding")||n.getBoolean("split")!=old.getBoolean("split");if(changed&&locks().length()>0)throw new IllegalArgumentException("v13.unlockRules");if(changed)snapshot("rules");setSetting("preferences",n.toString());}
@@ -107,7 +122,7 @@ final class OvertimeStore {
  private void assertUnlocked(JSONObject r)throws Exception{if(isLocked(r))throw new IllegalArgumentException("v13.lockedError");}
  synchronized JSONObject checkPeriod(String month)throws Exception{if(!month.matches("(20[0-9]{2}|2100)-(0[1-9]|1[0-2])"))throw new IllegalArgumentException("error.format");JSONObject pref=preferences();String[] b=Settlement.bounds(month,pref.getInt("cycleDay"));int total=0,count=0;JSONArray a=records();for(int i=0;i<a.length();i++){JSONObject r=a.getJSONObject(i);int[] n=Settlement.allocation(start(r),end(r),r.getInt("break"),pref.getInt("rounding"),pref.getBoolean("split"));String d=r.getString("date"),next=java.time.LocalDate.parse(d).plusDays(1).toString();boolean match=false;if(d.compareTo(b[0])>=0&&d.compareTo(b[1])<=0){total+=n[6];match=true;}if(n[1]>0&&next.compareTo(b[0])>=0&&next.compareTo(b[1])<=0){total+=n[7];match=true;}if(match)count++;}JSONObject o=new JSONObject();o.put("from",b[0]);o.put("to",b[1]);o.put("total",total);o.put("count",count);o.put("id",b[0]+"|"+b[1]);return o;}
  synchronized void lockPeriod(String month,boolean lock)throws Exception{JSONObject o=checkPeriod(month);if(lock){o.put("lockedAt",System.currentTimeMillis());ContentValues v=new ContentValues();v.put("id",o.getString("id"));v.put("payload",o.toString());if(db.insertWithOnConflict("period_locks",null,v,SQLiteDatabase.CONFLICT_REPLACE)==-1)throw new IOException();}else db.delete("period_locks","id=?",new String[]{o.getString("id")});}
- synchronized void prepareUpgrade()throws Exception{if(!"1.3.0".equals(getSetting("snapshotVersion",""))){db.beginTransaction();try{snapshot("upgrade");setSetting("snapshotVersion","1.3.0");db.setTransactionSuccessful();}finally{db.endTransaction();}}}
+ synchronized void prepareUpgrade()throws Exception{if(!"1.4.0".equals(getSetting("snapshotVersion",""))){db.beginTransaction();try{snapshot("upgrade");setSetting("snapshotVersion","1.4.0");db.setTransactionSuccessful();}finally{db.endTransaction();}}}
  private void snapshot(String reason)throws Exception{ContentValues v=new ContentValues();v.put("payload",backup().toString());v.put("created_at",System.currentTimeMillis());v.put("reason",reason);if(db.insertOrThrow("recovery",null,v)==-1)throw new IOException();db.execSQL("DELETE FROM recovery WHERE id NOT IN (SELECT id FROM recovery ORDER BY id DESC LIMIT 5)");}
  synchronized JSONArray recoveries()throws Exception{JSONArray a=new JSONArray();try(Cursor c=db.rawQuery("SELECT id,created_at,reason FROM recovery ORDER BY id DESC",null)){while(c.moveToNext()){JSONObject o=new JSONObject();o.put("id",c.getLong(0));o.put("time",c.getLong(1));o.put("reason",c.getString(2));a.put(o);}}return a;}
  synchronized void recover(long id)throws Exception{JSONObject payload;try(Cursor c=db.rawQuery("SELECT payload FROM recovery WHERE id=?",new String[]{""+id})){if(!c.moveToFirst())throw new IllegalArgumentException("error.missingRecord");payload=validateBackup(new JSONObject(c.getString(0)));}
